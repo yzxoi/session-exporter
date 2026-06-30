@@ -1,0 +1,143 @@
+{
+  "name": "session-exporter",
+  "version": "0.1.0",
+  "description": "Export Synergy sessions as high-quality agentic coding training data.",
+  "main": "./src/index.ts",
+  "minSynergyVersion": "2.4.3",
+  "runtime": {
+    "mode": "process",
+    "resources": {
+      "memoryMb": 256,
+      "startupTimeoutMs": 15000,
+      "requestTimeoutMs": 120000,
+      "maxConcurrentRequests": 4
+    }
+  },
+  "trust": {
+    "requestedTier": "sandbox",
+    "reason": "The plugin reads session data, observes system prompts, observes tool outputs, and writes export files."
+  },
+  "permissions": {
+    "tools": {
+      "invoke": true,
+      "filesystem": "write",
+      "network": false,
+      "shell": false,
+      "mcp": "none",
+      "task": false
+    },
+    "data": {
+      "session": "read",
+      "workspace": "read",
+      "config": "plugin",
+      "secrets": "none"
+    },
+    "hooks": {
+      "events": "selected",
+      "eventNames": ["session.updated", "session.status", "session.idle"],
+      "toolExecute": "all",
+      "permissionAsk": "none",
+      "promptTransform": true,
+      "compactionTransform": false
+    }
+  },
+  "contributes": {
+    "tools": [
+      {
+        "name": "export_session",
+        "description": "Export a specific Synergy session as training data.",
+        "risk": "medium",
+        "capabilities": { "session": "read", "workspace": "read", "filesystem": "write" }
+      },
+      {
+        "name": "list_exports",
+        "description": "List previously exported sessions.",
+        "risk": "low",
+        "capabilities": { "filesystem": "read" }
+      },
+      {
+        "name": "export_config",
+        "description": "View or update session exporter configuration.",
+        "risk": "low",
+        "capabilities": { "config": "plugin" }
+      }
+    ],
+    "commands": [
+      { "name": "export", "description": "Export one or more sessions to training data." },
+      { "name": "list", "description": "List exported sessions." },
+      { "name": "config", "description": "Manage exporter configuration." }
+    ],
+    "config": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "autoExport": { "type": "object" },
+          "output": { "type": "object" },
+          "quality": { "type": "object" },
+          "privacy": { "type": "object" }
+        }
+      },
+      "defaults": {
+        "autoExport": {
+          "enabled": true,
+          "debounceMs": 30000,
+          "filters": {
+            "agents": [],
+            "categories": ["project"],
+            "includeChannelSessions": false,
+            "minMessages": 3,
+            "excludeTitlePatterns": ["^test", "^demo", "^scratch"],
+            "minDurationMs": 0
+          }
+        },
+        "output": {
+          "directory": "~/.synergy/data/plugin/session-exporter/exports/",
+          "formats": ["adp", "sharegpt", "raw"],
+          "includeCapturedSystemPrompt": true,
+          "includeDAG": true,
+          "includeDiffs": true,
+          "maxExportSizeMB": 50,
+          "atomicWrites": true
+        },
+        "quality": {
+          "enabled": true,
+          "critique": { "enabled": false, "modelID": null, "maxTokens": 4096 },
+          "minQualityTier": "noisy",
+          "rejectLuckyPass": true,
+          "rejectKnownContamination": true,
+          "thresholds": {
+            "minToolValidityRate": 0.7,
+            "maxRepeatedIdenticalToolCalls": 3,
+            "missingVerificationLuckyPassWeight": 2
+          }
+        },
+        "privacy": {
+          "piiRedaction": {
+            "enabled": true,
+            "mode": "regex-only",
+            "redactPaths": true,
+            "redactEmails": true,
+            "redactAPIKeys": true,
+            "redactIPs": true,
+            "allowlist": []
+          },
+          "contaminationCheck": {
+            "enabled": true,
+            "blocklist": [
+              "SWE-bench",
+              "HumanEval",
+              "MBPP",
+              "CodeContests",
+              "APPS",
+              "LiveCodeBench",
+              "BigCodeBench",
+              "BFCL",
+              "τ-bench",
+              "GAIA"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
